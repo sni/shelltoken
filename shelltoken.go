@@ -11,6 +11,7 @@ package shelltoken
 import (
 	"fmt"
 	"strings"
+	"unicode/utf8"
 )
 
 type ShellCharactersFoundError struct {
@@ -139,7 +140,7 @@ func ExtractEnvFromArgv(argv []string) (envs, args []string) {
 // An unsuccessful parse will return an error. The error will be either
 // UnbalancedQuotesError or ShellCharactersFoundError.
 func SplitQuotes(str, sep string, options ...SplitOption) (argv []string, err error) {
-	pst := newParseState(options)
+	pst := newParseState(str, options)
 	argv = []string{}
 
 	for pos, char := range str {
@@ -163,7 +164,7 @@ func SplitQuotes(str, sep string, options ...SplitOption) (argv []string, err er
 				pst.addToken(char, pos)
 			case pst.inDoubleQuotes:
 				// or in double quotes except...
-				if len(str) > pos {
+				if pos+1 < len(str) {
 					switch str[pos+1] {
 					// next character is a double quote again
 					case '"':
@@ -242,6 +243,7 @@ func SplitQuotes(str, sep string, options ...SplitOption) (argv []string, err er
 }
 
 type parseState struct {
+	input string // the string to split, to copy bytes which are no valid UTF-8
 	token strings.Builder
 
 	// current state flags
@@ -260,12 +262,13 @@ type parseState struct {
 	ignBackslashes bool
 }
 
-func newParseState(options []SplitOption) *parseState {
+func newParseState(input string, options []SplitOption) *parseState {
 	pst := &parseState{
 		hasToken:       false,
 		escaped:        false,
 		inSingleQuotes: false,
 		inDoubleQuotes: false,
+		input:          input,
 		token:          strings.Builder{},
 		firstShellPos:  -1,
 		keepBackSlash:  false,
@@ -302,7 +305,7 @@ func (p *parseState) addToken(char rune, pos int) {
 	// exit early if we do not search for shell characters (anymore)
 	switch {
 	case p.ignShell, p.inSingleQuotes, p.firstShellPos != -1:
-		p.token.WriteRune(char)
+		p.writeChar(char, pos)
 
 		return
 	}
@@ -317,6 +320,21 @@ func (p *parseState) addToken(char rune, pos int) {
 	case char == '\\':
 		if !p.keepBackSlash && !p.ignBackslashes {
 			p.firstShellPos = pos
+		}
+	}
+
+	p.writeChar(char, pos)
+}
+
+// writeChar appends the character at pos to the current token. Bytes which
+// are no valid UTF-8 (e.g. latin1) are decoded as utf8.RuneError by range,
+// they are copied unchanged instead of being replaced with U+FFFD.
+func (p *parseState) writeChar(char rune, pos int) {
+	if char == utf8.RuneError {
+		if _, size := utf8.DecodeRuneInString(p.input[pos:]); size == 1 {
+			p.token.WriteByte(p.input[pos])
+
+			return
 		}
 	}
 

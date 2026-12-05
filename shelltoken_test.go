@@ -80,6 +80,8 @@ func TestSplitLinuxErrors(t *testing.T) {
 	}{
 		{"test 'arg1 arg2", "unbalanced quotes"},
 		{`test "arg1 arg2`, "unbalanced quotes"},
+		{`test "arg1\`, "unbalanced quotes"},
+		{`test "\`, "unbalanced quotes"},
 	}
 
 	for _, tst := range tests {
@@ -88,6 +90,24 @@ func TestSplitLinuxErrors(t *testing.T) {
 		assert.Contains(t, err.Error(), tst.err)
 		assert.Nil(t, argv, "argv is nil")
 		assert.Nil(t, env, "argv is nil")
+	}
+}
+
+func TestSplitLinuxInvalidUTF8(t *testing.T) {
+	tests := []struct {
+		in  string
+		res []string
+	}{
+		{"test M\xfcller", []string{"test", "M\xfcller"}},
+		{"test 'Gr\xfc\xdfe' \"a\xe4\"", []string{"test", "Gr\xfc\xdfe", "a\xe4"}},
+		{"test '\x81'\"\\\\\"'' \xa5", []string{"test", "\x81\\", "\xa5"}},
+		{"test Grüße \uFFFD", []string{"test", "Grüße", "\uFFFD"}},
+	}
+
+	for _, tst := range tests {
+		_, argv, err := shelltoken.SplitLinux(tst.in)
+		require.NoErrorf(t, err, "parse failed for %q", tst.in)
+		assert.Equalf(t, tst.res, argv, "parsing: %q", tst.in)
 	}
 }
 
