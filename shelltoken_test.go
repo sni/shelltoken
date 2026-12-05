@@ -63,6 +63,9 @@ func TestSplitLinuxEnv(t *testing.T) {
 		{"/python /tmp/file1 args1", []string{}, []string{"/python", "/tmp/file1", "args1"}},
 		{"lib/negate /bin/python3 /tmp/file1 args1", []string{}, []string{"lib/negate", "/bin/python3", "/tmp/file1", "args1"}},
 		{`ENV1="1 2 3" ENV2='2' ./test arg1 -P 'm1|m2'`, []string{"ENV1=1 2 3", "ENV2=2"}, []string{"./test", "arg1", "-P", "m1|m2"}},
+		{"ENV1=1", []string{"ENV1=1"}, []string{""}},
+		{"ENV1=1 ENV2=2", []string{"ENV1=1", "ENV2=2"}, []string{""}},
+		{"", []string{}, []string{""}},
 	}
 
 	for _, tst := range tests {
