@@ -85,11 +85,12 @@ func SplitLinux(str string) (env, argv []string, err error) {
 		return nil, nil, err
 	}
 
+	env, argv = ExtractEnvFromArgv(argv)
+
+	// there is no command if every token is an env assignment
 	if len(argv) == 0 {
 		argv = append(argv, "")
 	}
-
-	env, argv = ExtractEnvFromArgv(argv)
 
 	return env, argv, nil
 }
@@ -115,11 +116,12 @@ func SplitWindows(str string) (env, argv []string, err error) {
 		return nil, nil, err
 	}
 
+	env, argv = ExtractEnvFromArgv(argv)
+
+	// there is no command if every token is an env assignment
 	if len(argv) == 0 {
 		argv = append(argv, "")
 	}
-
-	env, argv = ExtractEnvFromArgv(argv)
 
 	return env, argv, nil
 }
@@ -132,7 +134,8 @@ func ExtractEnvFromArgv(argv []string) (envs, args []string) {
 		}
 	}
 
-	return envs, args
+	// every argument is an env assignment
+	return argv, []string{}
 }
 
 // SplitQuotes will tokenize text into chunks honoring quotes.
