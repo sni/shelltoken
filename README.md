@@ -14,6 +14,10 @@ Go library to split a command line into env, command and arguments.
 
 The documenation can be found on [pkg.go.dev](https://pkg.go.dev/github.com/sni/shelltoken).
 
+`SplitWindows` keeps backslashes literal and accepts both single and double
+quotes around an argument. Its rules differ from Windows C runtime argument
+parsing: `tool 'two words'` gives `tool` one argument here.
+
 ## Example
 
 ```golang

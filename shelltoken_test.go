@@ -28,6 +28,9 @@ func TestSplitLinux(t *testing.T) {
 		{`\"`, []string{`"`}},
 		{`'"\a"'`, []string{`"\a"`}},
 		{`\ a`, []string{` a`}},
+		{`echo a\ `, []string{"echo", "a "}},
+		{"echo a\u00a0", []string{"echo", "a\u00a0"}},
+		{"echo \"ab\\\ncd\"", []string{"echo", "abcd"}},
 		{`"\\\\ a"`, []string{`\\ a`}},
 		{`'\\\\ a'`, []string{`\\\\ a`}},
 		{"/bin/sh -c 'echo a b c '", []string{"/bin/sh", "-c", "echo a b c "}},
@@ -71,6 +74,10 @@ func TestSplitLinuxEnv(t *testing.T) {
 		{"1A=1 cmd", []string{}, []string{"1A=1", "cmd"}},
 		{"A-B=1 cmd", []string{}, []string{"A-B=1", "cmd"}},
 		{"_a1=1 cmd", []string{"_a1=1"}, []string{"cmd"}},
+		{`"A=B" tool`, []string{}, []string{"A=B", "tool"}},
+		{`X=1 A\=B tool`, []string{"X=1"}, []string{"A=B", "tool"}},
+		{`A""=B tool`, []string{}, []string{"A=B", "tool"}},
+		{"A\\\nB=\"C D\" tool", []string{"AB=C D"}, []string{"tool"}},
 	}
 
 	for _, tst := range tests {
@@ -139,6 +146,7 @@ func TestSplitLinuxShellCharacters(t *testing.T) {
 		{"./test arg1 -P 'm1|m2';", true},
 		{"ENV='test' test 2>&1", true},
 		{"ls\nrm x", true},
+		{"ls\n", true},
 		{"ls #x", true},
 		{"ls a#x", false},
 		{"ls 'a\nb' \"#\"", false},
@@ -206,6 +214,7 @@ func TestSplitWindows(t *testing.T) {
 		{`c:\"Program Files"\/crap\bs.exe`, []string{`c:\Program Files\/crap\bs.exe`}},
 		{`Write-Host "\test"`, []string{`Write-Host`, `\test`}},
 		{`Write-Host \\test`, []string{`Write-Host`, `\\test`}},
+		{"tool a\u00a0", []string{"tool", "a\u00a0"}},
 		{"", []string{""}},
 	}
 

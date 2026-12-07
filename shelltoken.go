@@ -90,12 +90,19 @@ const (
 // - keep separator: false.
 // returns error if shell characters were found.
 func SplitLinux(str string) (env, argv []string, err error) {
-	argv, err = SplitQuotes(strings.TrimSpace(str), Whitespace, SplitStopOnShellCharacters)
+	assignmentLimit := -1
+
+	argv, err = splitQuotes(str, Whitespace, &assignmentLimit, SplitStopOnShellCharacters)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	env, argv = ExtractEnvFromArgv(argv)
+	if assignmentLimit < 0 {
+		assignmentLimit = len(argv)
+	}
+
+	env, _ = ExtractEnvFromArgv(argv[:assignmentLimit])
+	argv = argv[len(env):]
 
 	// there is no command if every token is an env assignment
 	if len(argv) == 0 {
@@ -105,7 +112,9 @@ func SplitLinux(str string) (env, argv []string, err error) {
 	return env, argv, nil
 }
 
-// SplitWindows will tokenize a string the way windows would do.
+// SplitWindows uses this package's quote rules with literal backslashes.
+// Single and double quotes both group text; this differs from Windows C runtime
+// argument parsing, where single quotes are ordinary characters.
 // A successful parse will return the env list with
 // parsed environment variable definitions along with
 // the argv list. The argv list will always contain at
@@ -121,7 +130,7 @@ func SplitLinux(str string) (env, argv []string, err error) {
 func SplitWindows(str string) (env, argv []string, err error) {
 	windowsOptions := SplitKeepBackslashes | SplitIgnoreBackslashes | SplitStopOnShellCharacters
 
-	argv, err = SplitQuotes(strings.TrimSpace(str), Whitespace, windowsOptions)
+	argv, err = SplitQuotes(str, Whitespace, windowsOptions)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -155,12 +164,32 @@ var envAssignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
 // An unsuccessful parse will return an error. The error will be either
 // UnbalancedQuotesError or ShellCharactersFoundError.
 func SplitQuotes(str, sep string, options ...SplitOption) (argv []string, err error) {
+	return splitQuotes(str, sep, nil, options...)
+}
+
+func splitQuotes(str, sep string, assignmentLimit *int, options ...SplitOption) (argv []string, err error) {
 	pst := newParseState(str, options)
 	argv = []string{}
+	seenEquals := false
 
 	for pos, char := range str {
 		if pst.stopShell && pst.firstShellPos != -1 {
 			return nil, &ShellCharactersFoundError{pos: pst.firstShellPos}
+		}
+
+		// In Linux assignment words, only the value may contain quoting.
+		// A backslash-newline pair disappears before the word is read.
+		if assignmentLimit != nil && *assignmentLimit < 0 {
+			quoted := char == '"' || char == '\''
+			escaped := char == '\\' && (pos+1 == len(str) || str[pos+1] != '\n')
+
+			if (quoted || escaped) && !seenEquals {
+				*assignmentLimit = len(argv)
+			}
+
+			if char == '=' {
+				seenEquals = true
+			}
 		}
 
 		switch {
@@ -185,8 +214,7 @@ func SplitQuotes(str, sep string, options ...SplitOption) (argv []string, err er
 				// or in double quotes except...
 				if pos+1 < len(str) {
 					switch str[pos+1] {
-					// next character is a double quote, backslash, $ or `
-					case '"', '\\', '$', '`':
+					case '"', '\\', '$', '`', '\n':
 					default:
 						pst.addToken(char, pos)
 					}
@@ -237,6 +265,7 @@ func SplitQuotes(str, sep string, options ...SplitOption) (argv []string, err er
 				pst.token.Reset()
 
 				pst.hasToken = false
+				seenEquals = false
 			}
 		default:
 			pst.addToken(char, pos)
@@ -306,9 +335,6 @@ func newParseState(input string, options []SplitOption) *parseState {
 	option := SplitNoOptions
 	for _, o := range options {
 		option |= o
-		if o == SplitNoOptions {
-			option = SplitNoOptions
-		}
 	}
 
 	pst.keepBackSlash = option&SplitKeepBackslashes > 0

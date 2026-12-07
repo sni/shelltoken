@@ -35,13 +35,13 @@ linters:
           - lll
         path: _test\.go
       - path: (.+)\.go$
-        text: Function 'SplitQuotes' has too many statements
+        text: Function 'splitQuotes' has too many statements
       - path: (.+)\.go$
-        text: cognitive complexity .* of func `SplitQuotes` is high
+        text: cognitive complexity .* of func `splitQuotes` is high
       - path: (.+)\.go$
-        text: cyclomatic complexity .* of func `SplitQuotes` is high
+        text: cyclomatic complexity .* of func `splitQuotes` is high
       - path: (.+)\.go$
-        text: calculated cyclomatic complexity for function SplitQuotes is .*, max is
+        text: calculated cyclomatic complexity for function splitQuotes is .*, max is
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0
