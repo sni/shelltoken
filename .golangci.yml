@@ -1,33 +1,53 @@
-linters-settings:
-  gocritic:
-    enabled-tags:
-      - performance
-      - style
-      - experimental
-  govet:
-    enable-all: true
+version: "2"
 linters:
-  enable-all: true
-  fast: false
+  default: all
   disable:
     - depguard
     - nonamedreturns
     - paralleltest
-    # deprecated
-    - tenv
+    - wsl
+    - exhaustruct
+    - gomodguard
+    # benchmark input is intentionally built in a loop
+    - perfsprint
+  settings:
+    gocritic:
+      enabled-tags:
+        - performance
+        - style
+        - experimental
+    govet:
+      enable-all: true
+  exclusions:
+    warn-unused: true
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+    rules:
+      - linters:
+          - dupword
+          - errcheck
+          - funlen
+          - goconst
+          - lll
+        path: _test\.go
+      - path: (.+)\.go$
+        text: Function 'SplitQuotes' has too many statements
+      - path: (.+)\.go$
+        text: cognitive complexity .* of func `SplitQuotes` is high
+      - path: (.+)\.go$
+        text: calculated cyclomatic complexity for function SplitQuotes is .*, max is
 issues:
-  max-same-issues: 0
   max-issues-per-linter: 0
-  exclude-use-default: true
-  exclude:
-    - "Function 'SplitQuotes' has too many statements"
-    - "cognitive complexity .* of func `SplitQuotes` is high"
-    - "calculated cyclomatic complexity for function SplitQuotes is .*, max is"
-  exclude-rules:
-    # Exclude some linters from running on tests files.
-    - path: _test\.go
-      linters:
-        - dupword
-        - funlen
-        - lll
-        - errcheck
+  max-same-issues: 0
+formatters:
+  enable:
+    - gci
+    - gofmt
+    - gofumpt
+    - goimports
+  exclusions:
+    generated: lax

@@ -61,7 +61,7 @@ const (
 	// SplitIgnoreShellCharacters will ignore shell characters.
 	SplitIgnoreShellCharacters
 
-	// SplitKeepAndIgnoreAll just splits but keeps all characters.
+	// SplitKeepAll just splits but keeps all characters.
 	SplitKeepAll = SplitKeepQuotes | SplitKeepBackslashes | SplitKeepSeparator | SplitIgnoreShellCharacters
 )
 
