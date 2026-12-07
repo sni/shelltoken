@@ -156,7 +156,7 @@ func TestSplitLinuxShellCharacters(t *testing.T) {
 		{`echo '\'`, false},
 	}
 
-	shellError := &shelltoken.ShellCharactersFoundError{}
+	shellError := &shelltoken.ShellCharactersFoundError{Pos: -1}
 
 	for _, tst := range tests {
 		_, _, err := shelltoken.SplitLinux(tst.in)

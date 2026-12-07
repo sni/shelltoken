@@ -160,16 +160,16 @@ func ExtractEnvFromArgv(argv []string) (envs, args []string) {
 	return argv, []string{}
 }
 
-// isEnvAssignment matches ^[A-Za-z_][A-Za-z0-9_]*=
+// isEnvAssignment matches ^[A-Za-z_][A-Za-z0-9_]*= (aka env variable).
 func isEnvAssignment(s string) bool {
-	for i := 0; i < len(s); i++ {
-		c := s[i]
+	for pos := range len(s) {
+		char := s[pos]
 
 		switch {
-		case c == '=':
-			return i > 0
-		case c == '_', c >= 'A' && c <= 'Z', c >= 'a' && c <= 'z':
-		case c >= '0' && c <= '9' && i > 0:
+		case char == '=':
+			return pos > 0
+		case char == '_', char >= 'A' && char <= 'Z', char >= 'a' && char <= 'z':
+		case char >= '0' && char <= '9' && pos > 0:
 		default:
 			return false
 		}

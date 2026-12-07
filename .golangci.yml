@@ -42,6 +42,8 @@ linters:
         text: cyclomatic complexity .* of func `splitQuotes` is high
       - path: (.+)\.go$
         text: calculated cyclomatic complexity for function splitQuotes is .*, max is
+      - path: benchmark_(.+)\.go$
+        text: avoid inline error handling using
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0

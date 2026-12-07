@@ -8,6 +8,7 @@ import (
 
 func BenchmarkParseShort(b *testing.B) {
 	tst := `"test" some more ' test test test 123'`
+
 	b.ReportAllocs()
 
 	for range b.N {
