@@ -19,11 +19,12 @@ import (
 )
 
 type ShellCharactersFoundError struct {
-	pos int
+	// Pos is the byte offset of the first shell character.
+	Pos int
 }
 
 func (e *ShellCharactersFoundError) Error() string {
-	return fmt.Sprintf("shell character at position %d", e.pos)
+	return fmt.Sprintf("shell character at position %d", e.Pos)
 }
 
 type TrailingBackslashError struct{}
@@ -45,7 +46,10 @@ const (
 )
 
 // SplitOption sets available parse options.
-type SplitOption uint8
+// If several shell character options are combined, SplitIgnoreShellCharacters
+// wins over SplitStopOnShellCharacters, which wins over
+// SplitContinueOnShellCharacters.
+type SplitOption uint16
 
 const (
 	// SplitNoOptions is the zero value for options.
@@ -101,7 +105,7 @@ func SplitLinux(str string) (env, argv []string, err error) {
 		assignmentLimit = len(argv)
 	}
 
-	env, _ = ExtractEnvFromArgv(argv[:assignmentLimit])
+	env, _ = ExtractEnvFromArgv(argv[:assignmentLimit:assignmentLimit])
 	argv = argv[len(env):]
 
 	// there is no command if every token is an env assignment
@@ -149,7 +153,7 @@ func SplitWindows(str string) (env, argv []string, err error) {
 func ExtractEnvFromArgv(argv []string) (envs, args []string) {
 	for i := range argv {
 		if !envAssignment.MatchString(argv[i]) {
-			return argv[0:i], argv[i:]
+			return argv[0:i:i], argv[i:]
 		}
 	}
 
@@ -174,7 +178,7 @@ func splitQuotes(str, sep string, assignmentLimit *int, options ...SplitOption) 
 
 	for pos, char := range str {
 		if pst.stopShell && pst.firstShellPos != -1 {
-			return nil, &ShellCharactersFoundError{pos: pst.firstShellPos}
+			return nil, &ShellCharactersFoundError{Pos: pst.firstShellPos}
 		}
 
 		// In Linux assignment words, only the value may contain quoting.
@@ -274,7 +278,7 @@ func splitQuotes(str, sep string, assignmentLimit *int, options ...SplitOption) 
 
 	// in case the last character was a shell char
 	if pst.stopShell && pst.firstShellPos != -1 {
-		return nil, &ShellCharactersFoundError{pos: pst.firstShellPos}
+		return nil, &ShellCharactersFoundError{Pos: pst.firstShellPos}
 	}
 
 	// append last token
@@ -288,7 +292,7 @@ func splitQuotes(str, sep string, assignmentLimit *int, options ...SplitOption) 
 	case pst.escaped && !pst.keepBackSlash:
 		return nil, &TrailingBackslashError{}
 	case pst.contShell && pst.firstShellPos != -1:
-		return argv, &ShellCharactersFoundError{pos: pst.firstShellPos}
+		return argv, &ShellCharactersFoundError{Pos: pst.firstShellPos}
 	default:
 		return argv, nil
 	}

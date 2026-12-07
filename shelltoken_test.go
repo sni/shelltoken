@@ -287,3 +287,57 @@ func TestSplitLinuxEscapes(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"echo", `\`, "$A", ";", "ls-l"}, argv)
 }
+
+func TestSplitLinuxEnvNoOverwrite(t *testing.T) {
+	env, argv, err := shelltoken.SplitLinux("A=1 ls -l")
+	require.NoError(t, err)
+
+	_ = append(env, "B=2")
+
+	assert.Equal(t, []string{"ls", "-l"}, argv)
+
+	env, argv, err = shelltoken.SplitLinux("A=1")
+	require.NoError(t, err)
+
+	_ = append(env, "B=2")
+
+	assert.Equal(t, []string{""}, argv)
+}
+
+func TestSplitLinuxEnvQuoting(t *testing.T) {
+	tests := []struct {
+		in  string
+		env []string
+		arg []string
+	}{
+		{`A="x y" ls`, []string{"A=x y"}, []string{"ls"}},
+		{`"A=1" ls`, []string{}, []string{"A=1", "ls"}},
+		{`A=1\ 2 ls`, []string{"A=1 2"}, []string{"ls"}},
+		{`A=1 "B=2" ls`, []string{"A=1"}, []string{"B=2", "ls"}},
+	}
+
+	for _, tst := range tests {
+		env, argv, err := shelltoken.SplitLinux(tst.in)
+		require.NoError(t, err, tst.in)
+		assert.Equal(t, tst.env, env, tst.in)
+		assert.Equal(t, tst.arg, argv, tst.in)
+	}
+}
+
+func TestSplitContinueOnShellCharacters(t *testing.T) {
+	argv, err := shelltoken.SplitQuotes("a | b", shelltoken.Whitespace, shelltoken.SplitContinueOnShellCharacters)
+
+	var shellErr *shelltoken.ShellCharactersFoundError
+
+	require.ErrorAs(t, err, &shellErr)
+	assert.Equal(t, 2, shellErr.Pos)
+	assert.Equal(t, []string{"a", "|", "b"}, argv)
+}
+
+func TestSplitQuotesErrorTypes(t *testing.T) {
+	_, err := shelltoken.SplitQuotes(`a "b`, shelltoken.Whitespace)
+	require.ErrorAs(t, err, new(*shelltoken.UnbalancedQuotesError))
+
+	_, err = shelltoken.SplitQuotes(`a b\`, shelltoken.Whitespace)
+	require.ErrorAs(t, err, new(*shelltoken.TrailingBackslashError))
+}

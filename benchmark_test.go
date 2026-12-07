@@ -8,8 +8,12 @@ import (
 
 func BenchmarkParseShort(b *testing.B) {
 	tst := `"test" some more ' test test test 123'`
+	b.ReportAllocs()
+
 	for range b.N {
-		shelltoken.SplitLinux(tst)
+		if _, _, err := shelltoken.SplitLinux(tst); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 
@@ -19,7 +23,11 @@ func BenchmarkParseLong(b *testing.B) {
 		tst += tst
 	}
 
+	b.ReportAllocs()
+
 	for range b.N {
-		shelltoken.SplitLinux(tst)
+		if _, _, err := shelltoken.SplitLinux(tst); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
