@@ -1,6 +1,6 @@
 module tools
 
-go 1.25.0
+go 1.26.0
 
 require (
 	github.com/daixiang0/gci v0.13.5

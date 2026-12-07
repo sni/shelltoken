@@ -9,8 +9,8 @@ GOVERSION:=$(shell \
 )
 # also update  .github/workflows/citest.yml when changing minumum version
 # find . -name go.mod
-MINGOVERSION:=00010025
-MINGOVERSIONSTR:=1.25
+MINGOVERSION:=00010026
+MINGOVERSIONSTR:=1.26
 BUILD:=$(shell git rev-parse --short HEAD)
 REVISION:=$(shell printf "%04d" $$( git rev-list --all --count))
 # see https://github.com/go-modules-by-example/index/blob/master/010_tools/README.md

@@ -1,6 +1,6 @@
 module github.com/sni/shelltoken
 
-go 1.25
+go 1.26
 
 require github.com/stretchr/testify v1.12.1
 
