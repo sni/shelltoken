@@ -10,6 +10,7 @@ package shelltoken
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 )
@@ -129,7 +130,7 @@ func SplitWindows(str string) (env, argv []string, err error) {
 // ExtractEnvFromArgv splits list of arguments into env and args.
 func ExtractEnvFromArgv(argv []string) (envs, args []string) {
 	for i := range argv {
-		if !strings.Contains(argv[i], "=") {
+		if !envAssignment.MatchString(argv[i]) {
 			return argv[0:i], argv[i:]
 		}
 	}
@@ -137,6 +138,8 @@ func ExtractEnvFromArgv(argv []string) (envs, args []string) {
 	// every argument is an env assignment
 	return argv, []string{}
 }
+
+var envAssignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
 
 // SplitQuotes will tokenize text into chunks honoring quotes.
 // Options are a list of SplitOption(s) or a bitmask of SplitOption(s)

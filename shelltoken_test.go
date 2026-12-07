@@ -66,6 +66,11 @@ func TestSplitLinuxEnv(t *testing.T) {
 		{"ENV1=1", []string{"ENV1=1"}, []string{""}},
 		{"ENV1=1 ENV2=2", []string{"ENV1=1", "ENV2=2"}, []string{""}},
 		{"", []string{}, []string{""}},
+		{"/opt/a=b/check_foo", []string{}, []string{"/opt/a=b/check_foo"}},
+		{"=1 cmd", []string{}, []string{"=1", "cmd"}},
+		{"1A=1 cmd", []string{}, []string{"1A=1", "cmd"}},
+		{"A-B=1 cmd", []string{}, []string{"A-B=1", "cmd"}},
+		{"_a1=1 cmd", []string{"_a1=1"}, []string{"cmd"}},
 	}
 
 	for _, tst := range tests {
@@ -85,6 +90,7 @@ func TestSplitLinuxErrors(t *testing.T) {
 		{`test "arg1 arg2`, "unbalanced quotes"},
 		{`test "arg1\`, "unbalanced quotes"},
 		{`test "\`, "unbalanced quotes"},
+		{`test 'a\`, "unbalanced quotes"},
 	}
 
 	for _, tst := range tests {
@@ -191,6 +197,7 @@ func TestSplitWindows(t *testing.T) {
 		{`c:\"Program Files"\/crap\bs.exe`, []string{`c:\Program Files\/crap\bs.exe`}},
 		{`Write-Host "\test"`, []string{`Write-Host`, `\test`}},
 		{`Write-Host \\test`, []string{`Write-Host`, `\\test`}},
+		{"", []string{""}},
 	}
 
 	for _, tst := range tests {
@@ -233,4 +240,25 @@ func TestSplitQuotesAny(t *testing.T) {
 		require.NoErrorf(t, err, "error while parsing: %s", tst.in)
 		assert.Equalf(t, tst.res, argv, "Tokenize: %v -> %v", tst.in, argv)
 	}
+}
+
+func TestExtractEnvFromArgv(t *testing.T) {
+	env, args := shelltoken.ExtractEnvFromArgv([]string{"A=1", "B=2", "cmd", "C=3"})
+	assert.Equal(t, []string{"A=1", "B=2"}, env)
+	assert.Equal(t, []string{"cmd", "C=3"}, args)
+
+	env, args = shelltoken.ExtractEnvFromArgv([]string{"A=1"})
+	assert.Equal(t, []string{"A=1"}, env)
+	assert.Empty(t, args)
+
+	env, args = shelltoken.ExtractEnvFromArgv(nil)
+	assert.Empty(t, env)
+	assert.Empty(t, args)
+}
+
+func TestSplitWindowsEnvOnly(t *testing.T) {
+	env, argv, err := shelltoken.SplitWindows("A=1")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"A=1"}, env)
+	assert.Equal(t, []string{""}, argv)
 }
