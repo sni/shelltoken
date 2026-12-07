@@ -4,8 +4,11 @@
 // characters while honoring single and double quotes.
 // Backslashes and escaped quotes are supported as well.
 // Whitespace is defined as " \t\n\r"
-// Shell-characters within single quotes are "$`"
-// Shell-characters within double quotes are "$`!&*()~[]|\{};<>?"
+// Shell-characters within single quotes: none.
+// Shell-characters within double quotes are "$`".
+// Shell-characters outside quotes are "$`!&*()~[]|{};<>?", a newline and
+// a "#" at the start of a word. A backslash-escaped character is never a
+// shell character.
 package shelltoken
 
 import (
@@ -21,6 +24,12 @@ type ShellCharactersFoundError struct {
 
 func (e *ShellCharactersFoundError) Error() string {
 	return fmt.Sprintf("shell character at position %d", e.pos)
+}
+
+type TrailingBackslashError struct{}
+
+func (e *TrailingBackslashError) Error() string {
+	return "trailing backslash"
 }
 
 type UnbalancedQuotesError struct{}
@@ -158,9 +167,13 @@ func SplitQuotes(str, sep string, options ...SplitOption) (argv []string, err er
 		case pst.escaped:
 			// reset escaped flag
 			pst.escaped = false
-			pst.addToken(char, pos)
+			// backslash-newline is a line continuation
+			if char != '\n' || pst.keepBackSlash {
+				pst.hasToken = true
+				pst.writeChar(char, pos)
+			}
 		case char == '\\':
-			if !pst.ignBackslashes {
+			if !pst.ignBackslashes && !pst.inSingleQuotes {
 				pst.escaped = true
 			}
 
@@ -172,10 +185,8 @@ func SplitQuotes(str, sep string, options ...SplitOption) (argv []string, err er
 				// or in double quotes except...
 				if pos+1 < len(str) {
 					switch str[pos+1] {
-					// next character is a double quote again
-					case '"':
-					// or a backslash
-					case '\\':
+					// next character is a double quote, backslash, $ or `
+					case '"', '\\', '$', '`':
 					default:
 						pst.addToken(char, pos)
 					}
@@ -205,6 +216,10 @@ func SplitQuotes(str, sep string, options ...SplitOption) (argv []string, err er
 				pst.addToken(char, pos)
 			}
 		case strings.ContainsRune(sep, char):
+			if char == '\n' && !pst.ignShell && !pst.inSingleQuotes && !pst.inDoubleQuotes && pst.firstShellPos == -1 {
+				pst.firstShellPos = pos
+			}
+
 			switch {
 			case pst.inSingleQuotes, pst.inDoubleQuotes:
 				pst.addToken(char, pos)
@@ -241,6 +256,8 @@ func SplitQuotes(str, sep string, options ...SplitOption) (argv []string, err er
 	switch {
 	case pst.inSingleQuotes, pst.inDoubleQuotes:
 		return nil, &UnbalancedQuotesError{}
+	case pst.escaped && !pst.keepBackSlash:
+		return nil, &TrailingBackslashError{}
 	case pst.contShell && pst.firstShellPos != -1:
 		return argv, &ShellCharactersFoundError{pos: pst.firstShellPos}
 	default:
@@ -306,6 +323,7 @@ func newParseState(input string, options []SplitOption) *parseState {
 }
 
 func (p *parseState) addToken(char rune, pos int) {
+	wordStart := !p.hasToken
 	p.hasToken = true
 
 	// exit early if we do not search for shell characters (anymore)
@@ -323,10 +341,8 @@ func (p *parseState) addToken(char rune, pos int) {
 		}
 	case strings.ContainsRune(OutsideQuoteShellCharacters, char):
 		p.firstShellPos = pos
-	case char == '\\':
-		if !p.keepBackSlash && !p.ignBackslashes {
-			p.firstShellPos = pos
-		}
+	case char == '#' && wordStart:
+		p.firstShellPos = pos
 	}
 
 	p.writeChar(char, pos)

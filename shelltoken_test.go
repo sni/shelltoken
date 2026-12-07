@@ -91,6 +91,7 @@ func TestSplitLinuxErrors(t *testing.T) {
 		{`test "arg1\`, "unbalanced quotes"},
 		{`test "\`, "unbalanced quotes"},
 		{`test 'a\`, "unbalanced quotes"},
+		{`test a\`, "trailing backslash"},
 	}
 
 	for _, tst := range tests {
@@ -137,6 +138,14 @@ func TestSplitLinuxShellCharacters(t *testing.T) {
 		{"ls *.txt", true},
 		{"./test arg1 -P 'm1|m2';", true},
 		{"ENV='test' test 2>&1", true},
+		{"ls\nrm x", true},
+		{"ls #x", true},
+		{"ls a#x", false},
+		{"ls 'a\nb' \"#\"", false},
+		{`echo \;`, false},
+		{`echo a\\b`, false},
+		{`echo "\$HOME"`, false},
+		{`echo '\'`, false},
 	}
 
 	shellError := &shelltoken.ShellCharactersFoundError{}
@@ -261,4 +270,11 @@ func TestSplitWindowsEnvOnly(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"A=1"}, env)
 	assert.Equal(t, []string{""}, argv)
+}
+
+func TestSplitLinuxEscapes(t *testing.T) {
+	_, argv, err := shelltoken.SplitLinux(`echo '\' "\$A" \; ls\
+-l`)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"echo", `\`, "$A", ";", "ls-l"}, argv)
 }

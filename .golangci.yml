@@ -39,6 +39,8 @@ linters:
       - path: (.+)\.go$
         text: cognitive complexity .* of func `SplitQuotes` is high
       - path: (.+)\.go$
+        text: cyclomatic complexity .* of func `SplitQuotes` is high
+      - path: (.+)\.go$
         text: calculated cyclomatic complexity for function SplitQuotes is .*, max is
 issues:
   max-issues-per-linter: 0
